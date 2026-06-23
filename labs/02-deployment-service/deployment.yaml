@@ -1,0 +1,42 @@
+# Deployment = ตัวที่ใช้บ่อยที่สุด คุมจำนวน Pod + rolling update + rollback
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+  labels:
+    app: catalog
+spec:
+  replicas: 3                 # อยากได้ 3 ตัวเสมอ — ตาย 1 ตัวมันเปิดใหม่ให้
+  selector:
+    matchLabels:
+      app: catalog           # Deployment คุม Pod ที่มี label นี้
+  template:                  # ── แม่พิมพ์ของ Pod (เหมือน pod.yaml ใน lab 01) ──
+    metadata:
+      labels:
+        app: catalog         # ต้องตรงกับ selector ด้านบน
+    spec:
+      containers:
+        - name: catalog
+          image: ecom/catalog-service:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8081
+          env:
+            - name: HTTP_PORT
+              value: "8081"
+            - name: DB_HOST
+              value: "postgres-catalog"
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_USER
+              value: "catalog"
+            - name: DB_PASSWORD
+              value: "catalog"
+            - name: DB_NAME
+              value: "catalog_db"
+            - name: DB_SSLMODE
+              value: "disable"
+            - name: KAFKA_BROKERS
+              value: "redpanda:9092"
+            - name: JWT_SECRET
+              value: "dev-secret-change-me"

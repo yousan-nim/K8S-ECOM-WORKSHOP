@@ -1,0 +1,14 @@
+# Service = network ถาวร ที่ชี้ไปยังกลุ่ม Pod (load balance ให้ด้วย)
+# Pod IP เปลี่ยนตลอด แต่ Service IP/ชื่อ คงที่ — Pod อื่นเรียกผ่าน "catalog:8081"
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog
+spec:
+  type: ClusterIP            # เข้าถึงได้เฉพาะภายใน cluster (default)
+  selector:
+    app: catalog            # ส่ง traffic ไปยัง Pod ที่มี label app=catalog
+  ports:
+    - name: http
+      port: 8081            # port ของ Service
+      targetPort: 8081      # port ของ container

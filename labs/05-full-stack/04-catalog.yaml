@@ -1,0 +1,52 @@
+# catalog service (:8081)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+  namespace: ecom
+  labels: { app: catalog }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: catalog } }
+  template:
+    metadata:
+      labels: { app: catalog }
+    spec:
+      containers:
+        - name: catalog
+          image: ecom/catalog-service:local
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8081 }]
+          env:
+            - { name: HTTP_PORT,  value: "8081" }
+            - { name: DB_HOST,    value: "postgres-catalog" }
+            - { name: DB_PORT,    value: "5432" }
+            - { name: DB_USER,    value: "catalog" }
+            - { name: DB_NAME,    value: "catalog_db" }
+            - { name: DB_SSLMODE, value: "disable" }
+            - { name: KAFKA_BROKERS, value: "redpanda:9092" }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: ecom-secret, key: CATALOG_DB_PASSWORD } }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: ecom-secret, key: JWT_SECRET } }
+          livenessProbe:                 # hang → restart
+            httpGet: { path: /healthz, port: 8081 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:                # ยังไม่พร้อม → ไม่ส่ง traffic มา
+            httpGet: { path: /readyz, port: 8081 }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests: { cpu: "50m",  memory: "64Mi" }
+            limits:   { cpu: "250m", memory: "128Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog
+  namespace: ecom
+spec:
+  selector: { app: catalog }
+  ports: [{ name: http, port: 8081, targetPort: 8081 }]

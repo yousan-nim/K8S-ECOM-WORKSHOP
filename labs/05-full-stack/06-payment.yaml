@@ -1,0 +1,54 @@
+# payment service (:8083) — เรียก catalog + order ผ่าน service DNS
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment
+  namespace: ecom
+  labels: { app: payment }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: payment } }
+  template:
+    metadata:
+      labels: { app: payment }
+    spec:
+      containers:
+        - name: payment
+          image: ecom/payment-service:local
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8083 }]
+          env:
+            - { name: HTTP_PORT,  value: "8083" }
+            - { name: DB_HOST,    value: "postgres-payment" }
+            - { name: DB_PORT,    value: "5432" }
+            - { name: DB_USER,    value: "paymentuser" }
+            - { name: DB_NAME,    value: "payment_db" }
+            - { name: DB_SSLMODE, value: "disable" }
+            - { name: KAFKA_BROKERS,    value: "redpanda:9092" }
+            - { name: CATALOG_BASE_URL, value: "http://catalog:8081" }
+            - { name: ORDER_BASE_URL,   value: "http://order:8082" }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: ecom-secret, key: PAYMENT_DB_PASSWORD } }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: ecom-secret, key: JWT_SECRET } }
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8083 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /readyz, port: 8083 }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests: { cpu: "50m",  memory: "64Mi" }
+            limits:   { cpu: "250m", memory: "128Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment
+  namespace: ecom
+spec:
+  selector: { app: payment }
+  ports: [{ name: http, port: 8083, targetPort: 8083 }]

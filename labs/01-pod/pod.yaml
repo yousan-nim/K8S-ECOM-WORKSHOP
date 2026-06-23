@@ -1,0 +1,36 @@
+# Pod = หน่วยเล็กที่สุดของ K8s — ห่อ container 1 ตัว (catalog service)
+# หมายเหตุ: ปกติเราจะ "ไม่" สร้าง Pod ตรงๆ แบบนี้ในงานจริง (ใช้ Deployment แทน)
+#          แต่ทำที่นี่เพื่อเข้าใจหน่วยพื้นฐานก่อน
+apiVersion: v1
+kind: Pod
+metadata:
+  name: catalog
+  labels:
+    app: catalog
+spec:
+  containers:
+    - name: catalog
+      image: ecom/catalog-service:local
+      imagePullPolicy: IfNotPresent   # ใช้ image local ใน minikube ไม่ดึงจาก internet
+      ports:
+        - containerPort: 8081
+      env:
+        # ค่าพอให้ service สตาร์ทได้ (ยังไม่ต่อ DB จริงใน lab นี้)
+        - name: HTTP_PORT
+          value: "8081"
+        - name: DB_HOST
+          value: "postgres-catalog"
+        - name: DB_PORT
+          value: "5432"
+        - name: DB_USER
+          value: "catalog"
+        - name: DB_PASSWORD
+          value: "catalog"
+        - name: DB_NAME
+          value: "catalog_db"
+        - name: DB_SSLMODE
+          value: "disable"
+        - name: KAFKA_BROKERS
+          value: "redpanda:9092"
+        - name: JWT_SECRET
+          value: "dev-secret-change-me"

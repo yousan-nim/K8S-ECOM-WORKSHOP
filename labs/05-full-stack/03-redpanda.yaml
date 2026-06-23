@@ -1,0 +1,47 @@
+# Redpanda — Kafka-compatible broker สำหรับ choreography saga (event ระหว่าง service)
+# workshop: single node, storage ชั่วคราว (emptyDir). งานจริงใช้ StatefulSet + PVC
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redpanda
+  namespace: ecom
+spec:
+  selector: { app: redpanda }
+  ports:
+    - { name: kafka, port: 9092, targetPort: 9092 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redpanda
+  namespace: ecom
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: redpanda } }
+  template:
+    metadata:
+      labels: { app: redpanda }
+    spec:
+      containers:
+        - name: redpanda
+          image: docker.redpanda.com/redpandadata/redpanda:v24.2.7
+          args:
+            - redpanda
+            - start
+            - --kafka-addr=internal://0.0.0.0:9092
+            - --advertise-kafka-addr=internal://redpanda:9092   # ชื่อ service ให้คนอื่นเรียก
+            - --smp=1
+            - --memory=512M
+            - --overprovisioned
+            - --node-id=0
+            - --check=false
+          ports: [{ containerPort: 9092 }]
+          volumeMounts: [{ name: data, mountPath: /var/lib/redpanda/data }]
+          readinessProbe:
+            exec: { command: ["sh", "-c", "rpk cluster health | grep -q 'Healthy:.*true'"] }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: data
+          emptyDir: {}    # ⚠️ ข้อมูลหายเมื่อ pod ตาย — workshop เท่านั้น

@@ -1,0 +1,67 @@
+# Postgres สำหรับ catalog service — ใช้ StatefulSet เพราะ DB มี "state"
+#
+# ทำไมไม่ใช้ Deployment?
+#   - StatefulSet ให้ Pod มี "ชื่อคงที่" (postgres-catalog-0) และ storage ติดตัว Pod
+#   - เหมาะกับ DB/queue ที่ข้อมูลห้ามหาย และตัวตนของแต่ละ instance สำคัญ
+---
+# Headless Service — ให้ StatefulSet มี DNS ที่เสถียร และให้ service อื่นเรียกได้
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-catalog
+  labels:
+    app: postgres-catalog
+spec:
+  clusterIP: None            # "headless" — ชี้ตรงไปยัง Pod ไม่ผ่าน load balancer
+  selector:
+    app: postgres-catalog
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres-catalog
+spec:
+  serviceName: postgres-catalog   # ผูกกับ headless service ด้านบน
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres-catalog
+  template:
+    metadata:
+      labels:
+        app: postgres-catalog
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: "catalog_db"
+            - name: POSTGRES_USER
+              value: "catalog"
+            - name: POSTGRES_PASSWORD
+              value: "catalog"
+            - name: PGDATA
+              value: "/var/lib/postgresql/data/pgdata"
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:           # "พร้อมรับ connection หรือยัง"
+            exec:
+              command: ["pg_isready", "-U", "catalog", "-d", "catalog_db"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+  # volumeClaimTemplates = ขอ storage ถาวร (PVC) ให้ทุก replica อัตโนมัติ
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

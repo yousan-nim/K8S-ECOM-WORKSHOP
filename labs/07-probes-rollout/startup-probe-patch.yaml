@@ -1,0 +1,18 @@
+# ตัวอย่าง startupProbe — ใช้กับแอปที่บูตช้า (เช่น รัน DB migration ตอนเริ่ม)
+# นำไป apply ทับได้ด้วย:
+#   kubectl patch deployment catalog -n ecom --patch-file startup-probe-patch.yaml
+#
+# startupProbe จะ "กั้น" liveness/readiness ไว้จนกว่าจะบูตเสร็จ:
+#   ให้เวลาบูตสูงสุด = failureThreshold × periodSeconds = 30 × 5 = 150 วินาที
+#   ระหว่างนั้น liveness จะไม่ฆ่า pod ทิ้งแม้แอปยังไม่ตอบ
+spec:
+  template:
+    spec:
+      containers:
+        - name: catalog
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            periodSeconds: 5
+            failureThreshold: 30

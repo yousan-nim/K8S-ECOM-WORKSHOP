@@ -1,0 +1,37 @@
+# Deployment เดิม แต่คราวนี้ดึง env จาก ConfigMap + Secret แทนการ hardcode
+# เทียบกับ lab 02: ส่วน env สั้นลงและสะอาดขึ้นมาก
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+  labels:
+    app: catalog
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: catalog
+  template:
+    metadata:
+      labels:
+        app: catalog
+    spec:
+      containers:
+        - name: catalog
+          image: ecom/catalog-service:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8081
+          # ดึง "ทุก key" จาก ConfigMap และ Secret มาเป็น env var ทีเดียว
+          envFrom:
+            - configMapRef:
+                name: catalog-config
+            - secretRef:
+                name: catalog-secret
+          # ── ถ้าอยากดึงทีละ key ก็ทำแบบนี้ได้ (ตัวอย่าง ไม่ต้องเปิดใช้) ──
+          # env:
+          #   - name: DB_PASSWORD
+          #     valueFrom:
+          #       secretKeyRef:
+          #         name: catalog-secret
+          #         key: DB_PASSWORD

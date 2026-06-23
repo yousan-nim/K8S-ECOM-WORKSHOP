@@ -1,0 +1,38 @@
+# Ingress = ประตูหน้าบ้าน (HTTP router) เปิดระบบสู่ภายนอก ด้วย path-based routing
+# แทนที่ nginx gateway เดิม — ใช้ ingress-nginx controller (minikube addons enable ingress)
+#
+# routing (เลียนแบบ infra/nginx/nginx.conf ของโปรเจกต์เดิม):
+#   /catalog/*  → catalog:8081   (ตัด prefix /catalog ออกก่อนส่งเข้า service)
+#   /order/*    → order:8082
+#   /payment/*  → payment:8083
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ecom-gateway
+  namespace: ecom
+  annotations:
+    # rewrite: เก็บกลุ่มที่ 2 ของ regex (ส่วนหลัง prefix) ไปเป็น path จริงที่ service เห็น
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /catalog(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: catalog
+                port: { number: 8081 }
+          - path: /order(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: order
+                port: { number: 8082 }
+          - path: /payment(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: payment
+                port: { number: 8083 }

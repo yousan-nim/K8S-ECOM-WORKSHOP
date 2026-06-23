@@ -1,0 +1,13 @@
+# ConfigMap = ค่า config ทั่วไป (ไม่ลับ) แยกออกจาก image
+# แก้ config ได้โดยไม่ต้อง build image ใหม่
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: catalog-config
+data:
+  HTTP_PORT:     "8081"
+  DB_HOST:       "postgres-catalog"
+  DB_PORT:       "5432"
+  DB_NAME:       "catalog_db"
+  DB_SSLMODE:    "disable"
+  KAFKA_BROKERS: "redpanda:9092"
